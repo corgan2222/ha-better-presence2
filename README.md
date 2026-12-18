@@ -53,7 +53,7 @@ When multiple trackers are assigned to a person, Better Presence aggregates them
 | -------------------------------------- | ----------------------------------- |
 | ping / nmap / router                   | Immediately `home` — no GPS delay   |
 | Mobile App (GPS), updated < 60 min ago | Counts as `home`                    |
-| Mobile App (GPS), older than 60 min    | Ignored — GPS data considered stale |
+| Mobile App (GPS), older than 60 min    | Counts as `home` unless a non-GPS tracker of the same person says `not_home` |
 | Mobile App away / in zone              | Used for away state and zone name   |
 
 If ping says `home` and GPS says `not_home`, the person is considered home. Non-GPS trackers win for home detection; GPS is used for zones and distance.
@@ -142,7 +142,7 @@ When multiple trackers are assigned, Better Presence aggregates them with this p
 | -------------------------------------- | ----------------------------------- |
 | ping / nmap / router                   | Immediately `home` — no GPS delay   |
 | Mobile App (GPS), updated < 60 min ago | Counts as `home`                    |
-| Mobile App (GPS), older than 60 min    | Ignored — GPS data considered stale |
+| Mobile App (GPS), older than 60 min    | Counts as `home` unless a non-GPS tracker of the same person says `not_home` |
 | Mobile App away / in zone              | Used for away state and zone name   |
 
 If ping says `home` and GPS says `not_home`, the person is considered home. Non-GPS trackers win for home detection; GPS is used for zones and distance.

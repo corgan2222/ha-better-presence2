@@ -327,15 +327,19 @@ class BetterPresenceCoordinator:
                 if src != "gps":
                     return "home"
 
-        # GPS with state=home AND updated within 60 min → home
+        # GPS with state=home → home if fresh (< 60 min), or if stale but no
+        # non-GPS tracker contradicts it. A phone lying still at home often
+        # sends no location update for hours; that must not mark the person away.
+        has_non_gps = any(
+            s.attributes.get("source_type") != "gps" for s in valid_states
+        )
         for s in valid_states:
             if (
                 self._translate_state(s.state) == "home"
                 and s.attributes.get("source_type") == "gps"
+                and (self._age_minutes(s) < 60 or not has_non_gps)
             ):
-                age = (datetime.now(UTC) - s.last_updated).total_seconds() / 60
-                if age < 60:
-                    return "home"
+                return "home"
 
         # Not home: return GPS tracker state (zone name) if available
         # Only use GPS state if it's NOT home (stale home GPS should not count)
@@ -364,6 +368,18 @@ class BetterPresenceCoordinator:
         # Return None so _evaluate_person preserves the current state instead of
         # falsely transitioning to away (which would trigger just_arrived on reconnect).
         return None
+
+    @staticmethod
+    def _age_minutes(s: Any) -> float:
+        """Minutes since the tracker last reported, falling back to last_updated.
+
+        last_reported also advances when the app re-sends an unchanged state.
+        """
+        last = s.last_updated
+        reported = getattr(s, "last_reported", None)
+        if isinstance(reported, datetime) and reported > last:
+            last = reported
+        return (datetime.now(UTC) - last).total_seconds() / 60
 
     def _translate_state(self, state: str) -> str:
         return {
