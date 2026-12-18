@@ -182,8 +182,8 @@ class BetterPresenceOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             updated_data = dict(self._entry.data)
             updated_data[CONF_TRACKING] = user_input
+            # The update listener in __init__ reloads the entry on data changes.
             self.hass.config_entries.async_update_entry(self._entry, data=updated_data)
-            await self.hass.config_entries.async_reload(self._entry.entry_id)
             return self.async_create_entry(title="", data={})
 
         return self.async_show_form(
@@ -350,13 +350,17 @@ class BetterPresenceOptionsFlow(config_entries.OptionsFlow):
 
     async def _save_and_reload(self, removed_person_id: str | None = None):
         if removed_person_id is not None:
+            # Look up by unique_id: the entity_id follows the friendly name
+            # (e.g. device_tracker.achim_bp2) and may have been renamed.
             entity_registry = er.async_get(self.hass)
-            entity_id = f"device_tracker.better_presence_{removed_person_id}"
-            if entity_registry.async_get(entity_id):
+            entity_id = entity_registry.async_get_entity_id(
+                "device_tracker", DOMAIN, f"better_presence_{removed_person_id}"
+            )
+            if entity_id:
                 entity_registry.async_remove(entity_id)
 
         updated_data = dict(self._entry.data)
         updated_data[CONF_PERSONS] = self._persons
+        # The update listener in __init__ reloads the entry on data changes.
         self.hass.config_entries.async_update_entry(self._entry, data=updated_data)
-        await self.hass.config_entries.async_reload(self._entry.entry_id)
         return self.async_create_entry(title="", data={})
