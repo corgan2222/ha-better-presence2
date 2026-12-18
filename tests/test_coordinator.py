@@ -213,7 +213,8 @@ def test_wifi_home_beats_gps_not_home():
     )
 
 
-def test_gps_stale_does_not_count_as_home():
+def test_gps_only_stale_home_still_counts_as_home():
+    """A phone lying still at home sends no updates; GPS-only must stay home."""
     stale = datetime.now(UTC) - timedelta(hours=2)
     hass = make_hass(
         {
@@ -225,7 +226,27 @@ def test_gps_stale_does_not_count_as_home():
         }
     )
     coord = make_coordinator(hass)
-    assert coord._get_aggregate_state(["device_tracker.gps"]) == "not_home"
+    assert coord._get_aggregate_state(["device_tracker.gps"]) == "home"
+
+
+def test_stale_gps_home_overruled_by_non_gps_not_home():
+    stale = datetime.now(UTC) - timedelta(hours=2)
+    hass = make_hass(
+        {
+            "device_tracker.gps": {
+                "state": "home",
+                "attributes": {"source_type": "gps"},
+                "last_updated": stale,
+                "last_changed": stale,
+            },
+            "device_tracker.ping": {"state": "not_home"},
+        }
+    )
+    coord = make_coordinator(hass)
+    assert (
+        coord._get_aggregate_state(["device_tracker.gps", "device_tracker.ping"])
+        == "not_home"
+    )
 
 
 def test_gps_fresh_counts_as_home():
@@ -254,24 +275,6 @@ def test_update_callback_called_on_state_change():
     with patch.object(coord, "_start_timer"):
         coord._evaluate_person("thomas")
     callback.assert_called_with("thomas")
-
-
-def test_stale_gps_home_not_returned_as_home_via_zone_loop():
-    """Third GPS loop must not return stale 'home' GPS state."""
-    stale = datetime.now(UTC) - timedelta(hours=2)
-    hass = make_hass(
-        {
-            "device_tracker.gps": {
-                "state": "home",
-                "attributes": {"source_type": "gps"},
-                "last_updated": stale,
-                "last_changed": stale,
-            },
-        }
-    )
-    coord = make_coordinator(hass)
-    # Must return not_home, not home — stale GPS should not pass through any loop
-    assert coord._get_aggregate_state(["device_tracker.gps"]) == "not_home"
 
 
 def test_initial_home_sets_home_without_timer():
